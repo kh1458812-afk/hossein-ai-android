@@ -1,0 +1,4 @@
+HOSSEIN AI
+versionName=0.7.0
+versionCode=700
+applicationId=com.hosseinai.app

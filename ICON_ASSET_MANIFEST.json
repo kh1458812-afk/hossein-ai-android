@@ -1,0 +1,17 @@
+{
+  "source": "branding/HOSSEIN_AI_OFFICIAL_ICON_SOURCE.png",
+  "source_dimensions": [
+    1536,
+    1536
+  ],
+  "launcher_densities_px": {
+    "mdpi": 48,
+    "hdpi": 72,
+    "xhdpi": 96,
+    "xxhdpi": 144,
+    "xxxhdpi": 192
+  },
+  "adaptive_icon": "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+  "round_icon": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+  "monochrome": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_monochrome.png"
+}
