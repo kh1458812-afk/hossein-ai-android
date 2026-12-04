@@ -3,6 +3,7 @@ name: HOSSEIN AI Android APK
 
 on:
   workflow_dispatch:
+
   push:
     branches:
       - main
@@ -15,6 +16,7 @@ permissions:
 
 jobs:
   build-debug-apk:
+    name: Build HOSSEIN AI v0.7.0
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -30,38 +32,89 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-34
+            build-tools;34.0.0
 
-      - name: Extract Android source
+      - name: Verify source archive
         run: |
           ARCHIVE="HOSSEIN_AI_v0.7.0_PRE_APK_GITHUB_READY.zip"
-          test -f "$ARCHIVE"
+
+          if [ ! -f "$ARCHIVE" ]; then
+            echo "ERROR: Source ZIP not found."
+            ls -la
+            exit 1
+          fi
+
+          echo "Source archive found."
+          unzip -t "$ARCHIVE"
+
+      - name: Extract source code
+        run: |
           mkdir -p build-src
-          unzip -q "$ARCHIVE" -d build-src
+          unzip -q HOSSEIN_AI_v0.7.0_PRE_APK_GITHUB_READY.zip -d build-src
 
           WRAPPER="$(find build-src -type f -name gradlew -print -quit)"
+
           if [ -z "$WRAPPER" ]; then
-            echo "ERROR: gradlew was not found inside the ZIP."
-            echo "Archive contents:"
-            unzip -l "$ARCHIVE" | head -100
+            echo "ERROR: Gradle wrapper not found in ZIP."
+            find build-src -maxdepth 4 -type f | head -100
             exit 1
           fi
 
           PROJECT_DIR="$(dirname "$WRAPPER")"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+          if [ ! -f "$PROJECT_DIR/settings.gradle" ] && [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
+            echo "ERROR: Gradle project settings file not found."
+            exit 1
+          fi
+
+          if [ ! -d "$PROJECT_DIR/app" ]; then
+            echo "ERROR: Android app module not found."
+            exit 1
+          fi
+
           chmod +x "$WRAPPER"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
           echo "Project directory: $PROJECT_DIR"
           ls -la "$PROJECT_DIR"
 
+      - name: Validate Gradle wrapper
+        run: |
+          cd "$PROJECT_DIR"
+          ./gradlew --version
+
       - name: Build debug APK
         run: |
           cd "$PROJECT_DIR"
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+          ./gradlew :app:assembleDebug \
+            --no-daemon \
+            --stacktrace
+
+      - name: Verify APK output
+        run: |
+          APK="$(find "$PROJECT_DIR/app/build/outputs/apk/debug" \
+            -type f -name '*.apk' -print -quit)"
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK file was not generated."
+            exit 1
+          fi
+
+          echo "APK successfully generated:"
+          ls -lh "$APK"
+
+          mkdir -p "$GITHUB_WORKSPACE/final-apk"
+          cp "$APK" "$GITHUB_WORKSPACE/final-apk/HOSSEIN_AI_v0.7.0_DEBUG.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HOSSEIN-AI-v0.7.0-debug-APK
-          path: build-src/**/build/outputs/apk/debug/*.apk
+          name: HOSSEIN-AI-v0.7.0-DEBUG-APK
+          path: final-apk/HOSSEIN_AI_v0.7.0_DEBUG.apk
           if-no-files-found: error
           retention-days: 14
