@@ -48,7 +48,7 @@ jobs:
 
           if [ -z "$SDKMANAGER" ]; then
             echo "ERROR: sdkmanager executable not found."
-            find "$SDK" -maxdepth 4 -type f | head -100
+            find "$SDK" -maxdepth 5 -type f | head -100
             exit 1
           fi
 
@@ -56,7 +56,6 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
 
-          chmod +x "$SDKMANAGER"
           "$SDKMANAGER" --version
 
       - name: Install Android SDK packages
@@ -64,16 +63,15 @@ jobs:
         run: |
           set -euo pipefail
 
-          yes | "$SDKMANAGER" --licenses || true
-
           "$SDKMANAGER" --install \
             "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0"
 
       - name: Verify source archive
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
 
           ARCHIVE="HOSSEIN_AI_v0.7.0_PRE_APK_GITHUB_READY.zip"
 
@@ -123,14 +121,16 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Validate Gradle wrapper
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
           cd "$PROJECT_DIR"
           ./gradlew --version
 
       - name: Build debug APK
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
           cd "$PROJECT_DIR"
 
           ./gradlew :app:assembleDebug \
@@ -138,8 +138,9 @@ jobs:
             --stacktrace
 
       - name: Verify APK output
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
 
           APK_DIR="$PROJECT_DIR/app/build/outputs/apk/debug"
 
