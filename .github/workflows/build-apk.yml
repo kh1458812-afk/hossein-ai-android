@@ -29,6 +29,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Locate Android SDK tools
         shell: bash
         run: |
@@ -41,14 +46,11 @@ jobs:
             exit 1
           fi
 
-          echo "Android SDK: $SDK"
-
           SDKMANAGER="$(find "$SDK/cmdline-tools" \
             -type f -name sdkmanager -print -quit 2>/dev/null || true)"
 
           if [ -z "$SDKMANAGER" ]; then
-            echo "ERROR: sdkmanager executable not found."
-            find "$SDK" -maxdepth 5 -type f | head -100
+            echo "ERROR: sdkmanager not found."
             exit 1
           fi
 
@@ -57,6 +59,13 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
 
           "$SDKMANAGER" --version
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses || true
+          set -o pipefail
 
       - name: Install Android SDK packages
         shell: bash
@@ -77,7 +86,6 @@ jobs:
 
           if [ ! -f "$ARCHIVE" ]; then
             echo "ERROR: Source ZIP not found."
-            ls -la
             exit 1
           fi
 
@@ -94,16 +102,7 @@ jobs:
             HOSSEIN_AI_v0.7.0_PRE_APK_GITHUB_READY.zip \
             -d build-src
 
-          WRAPPER="$(find build-src -type f \
-            -name gradlew -print -quit)"
-
-          if [ -z "$WRAPPER" ]; then
-            echo "ERROR: Gradle wrapper not found."
-            find build-src -maxdepth 5 -type f | head -150
-            exit 1
-          fi
-
-          PROJECT_DIR="$(dirname "$WRAPPER")"
+          PROJECT_DIR="build-src"
 
           if [ ! -f "$PROJECT_DIR/settings.gradle" ] && \
              [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
@@ -111,29 +110,36 @@ jobs:
             exit 1
           fi
 
-          if [ ! -d "$PROJECT_DIR/app" ]; then
+          if [ ! -f "$PROJECT_DIR/build.gradle" ] && \
+             [ ! -f "$PROJECT_DIR/build.gradle.kts" ]; then
+            echo "ERROR: Root Gradle build file not found."
+            exit 1
+          fi
+
+          if [ ! -f "$PROJECT_DIR/app/build.gradle" ] && \
+             [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
             echo "ERROR: Android app module not found."
             exit 1
           fi
 
-          chmod +x "$WRAPPER"
-
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Validate Gradle wrapper
+          echo "Source structure verified."
+
+      - name: Validate Gradle installation
         shell: bash
         run: |
           set -euo pipefail
-          cd "$PROJECT_DIR"
-          ./gradlew --version
+          gradle --version
 
       - name: Build debug APK
         shell: bash
         run: |
           set -euo pipefail
+
           cd "$PROJECT_DIR"
 
-          ./gradlew :app:assembleDebug \
+          gradle :app:assembleDebug \
             --no-daemon \
             --stacktrace
 
